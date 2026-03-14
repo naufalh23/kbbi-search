@@ -1,65 +1,116 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState } from "react";
 
 export default function Home() {
+  const [prefix, setPrefix] = useState("");
+  const [suffix, setSuffix] = useState("");
+  const [words, setWords] = useState<string[] | Record<string, string[]>>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const delay = setTimeout(async () => {
+      // jika keduanya kosong jangan search
+      if (!prefix && !suffix) {
+        setWords([]);
+        return;
+      }
+
+      const res = await fetch(`/api/search?prefix=${prefix}&suffix=${suffix}`);
+
+      const data = await res.json();
+
+      setWords(data);
+    }, 300);
+
+    return () => clearTimeout(delay);
+  }, [prefix, suffix]);
+
+  const highlight = (word: string) => {
+    let middle = word;
+
+    if (prefix && word.startsWith(prefix)) {
+      middle = middle.slice(prefix.length);
+    }
+
+    if (suffix && word.endsWith(suffix)) {
+      middle = middle.slice(0, middle.length - suffix.length);
+    }
+
+    return (
+      <>
+        {prefix && <b>{prefix}</b>}
+        {middle}
+        {suffix && <b>{suffix}</b>}
+      </>
+    );
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="max-w-5xl mx-auto p-10">
+      <h1 className="text-3xl font-bold mb-6">KBBI Searching</h1>
+
+      <div className="flex gap-4 mb-4">
+        <input
+          className="border p-2 rounded w-full"
+          placeholder="Huruf awal (contoh: ber)"
+          value={prefix}
+          onChange={(e) => setPrefix(e.target.value)}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+        <input
+          className="border p-2 rounded w-full"
+          placeholder="Huruf akhir opsional"
+          value={suffix}
+          onChange={(e) => setSuffix(e.target.value)}
+        />
+      </div>
+
+      <div className="mb-4 text-sm text-gray-500">
+        {loading && "Mencari..."}
+
+        {!loading &&
+          (Array.isArray(words)
+            ? words.length > 0 && `${words.length} kata ditemukan`
+            : Object.keys(words).length > 0 && "hasil ditemukan")}
+      </div>
+
+      <div className="space-y-6">
+        {/* Jika hasil berupa array */}
+        {Array.isArray(words) && (
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+            {words.map((word, i) => (
+              <div
+                key={i}
+                className="border rounded-lg p-3 text-center shadow-sm hover:shadow transition bg-white text-amber-800"
+              >
+                {highlight(word)}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Jika hasil berupa object (suffix search grouped) */}
+        {!Array.isArray(words) &&
+          Object.entries(words).map(([letter, list]) => (
+            <div key={letter}>
+              <h2 className="font-bold text-lg mb-2 uppercase text-amber-700">
+                {letter}
+              </h2>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                {(list as string[]).map((word, i) => (
+                  <div
+                    key={i}
+                    className="border rounded-lg p-3 text-center shadow-sm hover:shadow transition bg-white text-amber-800"
+                  >
+                    {highlight(word)}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+      </div>
+    </main>
   );
 }
